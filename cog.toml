@@ -1,0 +1,10 @@
+# Cocogitto config: conventional commit checks (later also version bumps and changelog).
+# Docs: https://docs.cocogitto.io/reference/config.html
+ignore_merge_commits = true
+
+# Installed into .git/hooks by `just setup` (hooks are not cloned).
+[git_hooks.commit-msg]
+script = """#!/bin/sh
+set -e
+cog verify --ignore-fixup-commits --file "$1"
+"""

@@ -1,0 +1,30 @@
+name: commits
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  conventional-commits:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # On PRs check the branch itself, not GitHub's synthetic merge commit.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cocogitto@7.0.0
+      - name: Check commit messages
+        run: cog check
+      - name: Check PR title (becomes the squash-merge commit message)
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: cog verify "$TITLE"
