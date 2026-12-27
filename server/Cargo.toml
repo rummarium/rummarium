@@ -1,0 +1,36 @@
+[package]
+name = "rummarium"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive"] }
+clap_complete = "4.6.12"
+serde = { version = "1.0.230", features = ["derive"] }
+thiserror = "2.0.24"
+toml = "1.2.3"
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+# opt-in extras beyond clippy defaults; CI denies all warnings
+dbg_macro = "warn"
+todo = "warn"
+
+[profile.release]
+# speed matters for image work on low-power hardware; "s"/"z" save little size
+opt-level = 3
+# whole-program optimization: slower link, smaller and faster binary; release builds are rare
+lto = "fat"
+codegen-units = 1
+# drop debug info, keep symbol names for readable panic backtraces
+strip = "debuginfo"
+# default `panic = "unwind"` kept: a panic fails one task, not the whole server
