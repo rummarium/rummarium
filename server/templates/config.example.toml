@@ -5,7 +5,6 @@
 # Check the result with `rummarium config show`.
 
 [log]
-# Log filter: off, error, warn, info, debug or trace.
-# Per-module levels are possible, e.g. "info,rummarium=debug".
+# Log level: off, error, warn, info, debug or trace.
 # The -v/-q flags and the RUST_LOG environment variable override this.
 #level = "info"

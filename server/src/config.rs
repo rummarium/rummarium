@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use tracing_subscriber::EnvFilter;
 
 /// Commented example config, written by `init`, shown by `config show --example`.
-pub const EXAMPLE: &str = include_str!("../config.example.toml");
+pub const EXAMPLE: &str = include_str!("../templates/config.example.toml");
 
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {

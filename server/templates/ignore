@@ -1,0 +1,6 @@
+# Paths to leave out of the library: one gitignore-style pattern per line,
+# relative to the library root.
+#
+# Examples:
+#   /drafts/
+#   *.part

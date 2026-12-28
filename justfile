@@ -33,6 +33,10 @@ lint:
 fmt:
     cargo fmt --manifest-path {{SERVER_MANIFEST}}
 
+# Generate a synthetic library of empty files for timing (DIR must not exist)
+gen-tree DIR=(SERVER / "target/synthetic-tree") FILES="500000":
+    cargo run --manifest-path {{SERVER_MANIFEST}} --release --example gen_tree -- {{DIR}} {{FILES}}
+
 # Run the server in test-env/
 dev-server *ARGS="run":
     cd {{TEST_ENV}} && cargo run --manifest-path {{SERVER_MANIFEST}} -- {{ARGS}}

@@ -7,13 +7,17 @@
 
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use crate::config;
 
 /// Data dir name; its presence marks a library root.
 pub const DATA_DIR_NAME: &str = ".rummarium";
 const CONFIG_FILE_NAME: &str = "config.toml";
+const IGNORE_FILE_NAME: &str = "ignore";
+
+/// Written by `init` as `<data dir>/ignore`.
+const IGNORE_TEMPLATE: &str = include_str!("../templates/ignore");
 
 /// Errors finding or creating a library.
 #[derive(Debug, thiserror::Error)]
@@ -85,7 +89,7 @@ impl Library {
         Ok(Self { root, cwd })
     }
 
-    /// Make `dir` a library: create data dir and example config.
+    /// Make `dir` a library: create data dir, example config and ignore file.
     ///
     /// Refuses inside another library. Never overwrites a config;
     /// a library without config only gets the example config.
@@ -109,17 +113,13 @@ impl Library {
             })?;
             InitOutcome::Created
         };
-        let config_path = data_dir.join(CONFIG_FILE_NAME);
-        // `create_new`: fail instead of overwriting a file created meanwhile
-        fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&config_path)
-            .and_then(|mut file| io::Write::write_all(&mut file, config::EXAMPLE.as_bytes()))
-            .map_err(|source| LibraryError::Write {
-                path: config_path,
-                source,
-            })?;
+        write_new(&data_dir.join(CONFIG_FILE_NAME), config::EXAMPLE)?;
+        // an existing ignore file is kept
+        match write_new(&data_dir.join(IGNORE_FILE_NAME), IGNORE_TEMPLATE) {
+            Err(LibraryError::Write { source, .. })
+                if source.kind() == io::ErrorKind::AlreadyExists => {}
+            result => result?,
+        }
         Ok(outcome)
     }
 
@@ -136,6 +136,11 @@ impl Library {
     /// `<data dir>/config.toml`, may not exist.
     pub fn config_path(&self) -> PathBuf {
         self.data_dir().join(CONFIG_FILE_NAME)
+    }
+
+    /// `<data dir>/ignore`, library-wide ignore rules, may not exist.
+    pub fn ignore_path(&self) -> PathBuf {
+        self.data_dir().join(IGNORE_FILE_NAME)
     }
 
     /// Confine `path` to the library, return it relative to the root; root itself = "".
@@ -163,11 +168,51 @@ impl Library {
         }
         Ok(relative.to_path_buf())
     }
+
+    /// Root-relative `path` made relative to the start dir, for output (`../Comics` from `Videos`).
+    /// Root and start dir alike = "".
+    pub fn relative_to_start(&self, path: &Path) -> PathBuf {
+        let start = self
+            .cwd
+            .strip_prefix(&self.root)
+            .expect("start dir is inside the root");
+        let common = start
+            .components()
+            .zip(path.components())
+            .take_while(|(a, b)| a == b)
+            .count();
+        let ups = start.components().count() - common;
+        let mut result: PathBuf = std::iter::repeat_n(Component::ParentDir, ups).collect();
+        result.extend(path.components().skip(common));
+        result
+    }
+}
+
+/// Root-relative path for messages; the root itself shows as `.`.
+pub fn display_relative(path: &Path) -> std::path::Display<'_> {
+    if path.as_os_str().is_empty() {
+        Path::new(".").display()
+    } else {
+        path.display()
+    }
 }
 
 // dir contains a data dir
 fn is_library_root(dir: &Path) -> bool {
     dir.join(DATA_DIR_NAME).is_dir()
+}
+
+// create `path` with `content`; fails instead of overwriting an existing file
+fn write_new(path: &Path, content: &str) -> Result<(), LibraryError> {
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .and_then(|mut file| io::Write::write_all(&mut file, content.as_bytes()))
+        .map_err(|source| LibraryError::Write {
+            path: path.to_path_buf(),
+            source,
+        })
 }
 
 // canonicalize, errors as `LibraryError::Inaccessible`

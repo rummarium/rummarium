@@ -65,11 +65,11 @@ fn config_show_example_needs_no_library() {
 
 #[test]
 fn default_scope_is_current_dir() {
-    let lib = TestLibrary::new().dir("Movies");
-    let output = run(&lib.path("Movies"), &["-v", "catalog", "index"]);
+    let lib = TestLibrary::new().dir("Videos");
+    let output = run(&lib.path("Videos"), &["-v", "catalog", "index"]);
     assert_fails_with(&output, "not implemented");
     assert!(
-        stderr(&output).contains(r#"scopes=["Movies"]"#),
+        stderr(&output).contains(r#"scopes=["Videos"]"#),
         "{}",
         stderr(&output)
     );
@@ -77,15 +77,15 @@ fn default_scope_is_current_dir() {
 
 #[test]
 fn directory_flag_sets_start_dir() {
-    let lib = TestLibrary::new().dir("Movies");
+    let lib = TestLibrary::new().dir("Videos");
     let outside = TestLibrary::bare();
-    let movies = lib.path("Movies");
+    let videos = lib.path("Videos");
     let output = run(
         outside.root(),
-        &["-C", movies.to_str().unwrap(), "-v", "catalog", "index"],
+        &["-C", videos.to_str().unwrap(), "-v", "catalog", "index"],
     );
     assert!(
-        stderr(&output).contains(r#"scopes=["Movies"]"#),
+        stderr(&output).contains(r#"scopes=["Videos"]"#),
         "{}",
         stderr(&output)
     );
@@ -110,4 +110,21 @@ fn invalid_config_is_reported() {
 fn invalid_log_level_is_reported() {
     let lib = TestLibrary::new().file_with(".rummarium/config.toml", "[log]\nlevel = \"=,=\"");
     assert_fails_with(&run(lib.root(), &["run"]), "log.level");
+}
+
+#[test]
+fn catalog_list_smoke() {
+    let lib = TestLibrary::new()
+        .file("Videos/Trip.mkv")
+        .file("Comics/vol1.cbz")
+        .file("Photos/a.jpg");
+    let output = run(lib.root(), &["catalog", "list"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let out = stdout(&output);
+    assert!(
+        ["Trip", "vol1.cbz", "Photos/"]
+            .iter()
+            .all(|s| out.contains(s)),
+        "{out}"
+    );
 }

@@ -18,8 +18,8 @@ fn resolve(lib: &TestLibrary, path: impl AsRef<Path>) -> Result<PathBuf, PathErr
 
 #[test]
 fn discovers_root_from_subdir() {
-    let lib = TestLibrary::new().dir("Movies/Old");
-    let library = Library::discover(&lib.path("Movies/Old")).unwrap();
+    let lib = TestLibrary::new().dir("Videos/Old");
+    let library = Library::discover(&lib.path("Videos/Old")).unwrap();
     assert_eq!(library.root(), lib.root().canonicalize().unwrap());
 }
 
@@ -32,9 +32,9 @@ fn nearest_library_wins() {
 
 #[test]
 fn no_data_dir_is_not_a_library() {
-    let lib = TestLibrary::bare().dir("Movies");
+    let lib = TestLibrary::bare().dir("Videos");
     assert!(matches!(
-        Library::discover(&lib.path("Movies")),
+        Library::discover(&lib.path("Videos")),
         Err(LibraryError::NotALibrary { .. })
     ));
 }
@@ -68,6 +68,8 @@ fn init_creates_data_dir_and_example_config() {
     let written = fs::read_to_string(lib.path(".rummarium/config.toml")).unwrap();
     assert_eq!(written, config::EXAMPLE);
     assert!(Library::discover(lib.root()).is_ok());
+    let ignore = fs::read_to_string(lib.path(".rummarium/ignore")).unwrap();
+    assert!(ignore.lines().all(|l| l.is_empty() || l.starts_with('#')));
 }
 
 #[test]
@@ -92,13 +94,21 @@ fn init_restores_missing_config() {
 }
 
 #[test]
+fn init_keeps_existing_ignore_file() {
+    let lib = TestLibrary::new().file_with(".rummarium/ignore", "*.part");
+    Library::init(lib.root()).unwrap();
+    let kept = fs::read_to_string(lib.path(".rummarium/ignore")).unwrap();
+    assert_eq!(kept, "*.part");
+}
+
+#[test]
 fn init_refuses_inside_library() {
-    let lib = TestLibrary::new().dir("Movies");
+    let lib = TestLibrary::new().dir("Videos");
     assert!(matches!(
-        Library::init(&lib.path("Movies")),
+        Library::init(&lib.path("Videos")),
         Err(LibraryError::InsideLibrary { .. })
     ));
-    assert!(!lib.path("Movies/.rummarium").exists());
+    assert!(!lib.path("Videos/.rummarium").exists());
 }
 
 #[test]
@@ -109,25 +119,25 @@ fn root_resolves_to_empty_path() {
 
 #[test]
 fn relative_and_absolute_paths_inside_root() {
-    let lib = TestLibrary::new().file("Movies/a.mp4");
-    assert_eq!(resolve(&lib, "Movies").unwrap(), Path::new("Movies"));
+    let lib = TestLibrary::new().file("Videos/a.mp4");
+    assert_eq!(resolve(&lib, "Videos").unwrap(), Path::new("Videos"));
     assert_eq!(
-        resolve(&lib, lib.path("Movies/a.mp4")).unwrap(),
-        Path::new("Movies/a.mp4")
+        resolve(&lib, lib.path("Videos/a.mp4")).unwrap(),
+        Path::new("Videos/a.mp4")
     );
 }
 
 #[test]
 fn relative_paths_use_start_dir() {
-    let lib = TestLibrary::new().file("Movies/a.mp4").dir("Comics");
-    let library = Library::discover(&lib.path("Movies")).unwrap();
+    let lib = TestLibrary::new().file("Videos/a.mp4").dir("Comics");
+    let library = Library::discover(&lib.path("Videos")).unwrap();
     assert_eq!(
         library.resolve(Path::new(".")).unwrap(),
-        Path::new("Movies")
+        Path::new("Videos")
     );
     assert_eq!(
         library.resolve(Path::new("a.mp4")).unwrap(),
-        Path::new("Movies/a.mp4")
+        Path::new("Videos/a.mp4")
     );
     assert_eq!(
         library.resolve(Path::new("../Comics")).unwrap(),
@@ -224,4 +234,15 @@ fn symlink_into_data_dir_is_rejected() {
         resolve(&lib, "sneaky"),
         Err(PathError::InsideDataDir { .. })
     ));
+}
+
+#[test]
+fn relative_to_start_dir() {
+    let lib = TestLibrary::new().dir("Videos/Trip").dir("Comics");
+    let library = Library::discover(&lib.path("Videos")).unwrap();
+    let shown = |p: &str| library.relative_to_start(Path::new(p));
+    assert_eq!(shown("Videos"), Path::new(""));
+    assert_eq!(shown("Videos/Trip"), Path::new("Trip"));
+    assert_eq!(shown("Comics"), Path::new("../Comics"));
+    assert_eq!(shown(""), Path::new(".."));
 }

@@ -106,6 +106,9 @@ pub enum CatalogCommand {
 
     /// Watch the given paths and keep the catalog in sync.
     Watch(ScopeArgs),
+
+    /// Walk the given paths and print the media items found, per directory.
+    List(ScopeArgs),
 }
 
 #[derive(Debug, Args)]
